@@ -147,9 +147,9 @@ school_type = st.radio("학교급 선택", ["중학교", "고등학교"], horizo
 # 검색 입력창
 col1, col2 = st.columns(2)
 with col1:
-    teacher_search = st.text_input("선생님 이름 (필수)", placeholder="예: 김명은")
+    teacher_search = st.text_input("선생님 이름 (필수)", placeholder="예: 김철수")
 with col2:
-    subject_search = st.text_input("과목명 (선택)", placeholder="예: 수학")
+    subject_search = st.text_input("과목명 (선택)", placeholder="예: 국어")
 
 search_btn = st.button("🚀 부산 학교 초고속 검색 시작", type="primary", use_container_width=True)
 
