@@ -121,7 +121,7 @@ st.set_page_config(
     layout="centered"
 )
 
-# 상단 로고 및 제목 레이아웃 (logo.jpg 로딩)
+# 로고 및 상단 헤더
 col_logo, col_title = st.columns([1, 4])
 
 with col_logo:
@@ -136,15 +136,13 @@ with col_logo:
         st.write("🏫")
 
 with col_title:
-    st.title("컴시간 시간표 검색기")
+    st.title("컴시간 선생님 검색기")
     st.caption("📍 부산광역시 중/고등학교 전용 선생님 검색 시스템")
 
 st.markdown("---")
 
-# 학교급 선택 (지역 선택 제거 -> 부산 고정)
 school_type = st.radio("학교급 선택", ["중학교", "고등학교"], horizontal=True)
 
-# 검색 입력창
 col1, col2 = st.columns(2)
 with col1:
     teacher_search = st.text_input("선생님 이름 (필수)", placeholder="예: 김철수")
@@ -165,16 +163,31 @@ if search_btn:
                 schools_set = set()
                 
                 for row in reader:
-                    # 학교급 필터링
-                    if row.get("학교급", "").strip() != school_type:
+                    # 행 전체의 글자들을 하나로 뭉쳐서 검사
+                    row_values_str = " ".join([str(v) for v in row.values()])
+                    
+                    # 학교급 체크 (중학교/고등학교)
+                    if school_type not in row_values_str:
                         continue
                     
-                    # 부산 지역 필터링
-                    s_address = row.get("소재지도로명주소", "") or row.get("주소", "") or row.get("시도", "")
-                    if "부산" not in s_address:
+                    # 부산 지역 체크 (부산 / 부산광역시)
+                    if "부산" not in row_values_str:
                         continue
                     
-                    s_name = row.get("학교명", "").strip()
+                    # 학교명 컬럼 찾기 (학교명, 학교, SchoolName 등 대응)
+                    s_name = ""
+                    for key, val in row.items():
+                        if key and "학교명" in key:
+                            s_name = str(val).strip()
+                            break
+                    if not s_name:
+                        # 키를 못 찾은 경우 '중' 또는 '고'로 끝나는 값 감지
+                        for val in row.values():
+                            val_str = str(val).strip()
+                            if val_str.endswith("중학교") or val_str.endswith("고등학교"):
+                                s_name = val_str
+                                break
+
                     if s_name:
                         schools_set.add(s_name)
                 
@@ -184,7 +197,7 @@ if search_btn:
             st.stop()
 
         if not schools:
-            st.warning("부산 지역 조건에 해당하는 학교 목록이 없습니다.")
+            st.warning("CSV 파일에서 부산 지역 조건에 맞는 학교 목록을 찾지 못했습니다.")
             st.stop()
 
         st.info(f"📍 [부산광역시 {school_type}] 총 {len(schools)}개 학교를 검사합니다.")
