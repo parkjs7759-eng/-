@@ -116,7 +116,7 @@ def search_single_school(school_name, teacher_search, subject_search):
 # 3. Streamlit UI
 # -----------------------------
 st.set_page_config(
-    page_title="부산 컴시간 시간표 검색기",
+    page_title="부산 컴시간 선생님 검색기",
     page_icon="🏫",
     layout="centered"
 )
@@ -136,12 +136,12 @@ with col_logo:
         st.write("🏫")
 
 with col_title:
-    st.title("컴시간 선생님 검색기")
-    st.caption("📍 부산광역시 중/고등학교 전용 선생님 검색 시스템")
+    st.title("컴시간 시간표 검색기")
+    st.caption("📍 부산광역시 학교 전용 초고속 시간표 검색 시스템")
 
 st.markdown("---")
 
-school_type = st.radio("학교급 선택", ["중학교", "고등학교"], horizontal=True)
+school_type = st.radio("학교급 선택", ["중학교", "고등학교", "전체"], horizontal=True)
 
 col1, col2 = st.columns(2)
 with col1:
@@ -163,28 +163,29 @@ if search_btn:
                 schools_set = set()
                 
                 for row in reader:
-                    # 행 전체의 글자들을 하나로 뭉쳐서 검사
-                    row_values_str = " ".join([str(v) for v in row.values()])
+                    row_str = " ".join([str(v) for v in row.values()])
                     
-                    # 학교급 체크 (중학교/고등학교)
-                    if school_type not in row_values_str:
+                    # 1. 부산 관련 단어가 하나라도 들어있는지 검사
+                    if "부산" not in row_str:
                         continue
                     
-                    # 부산 지역 체크 (부산 / 부산광역시)
-                    if "부산" not in row_values_str:
-                        continue
+                    # 2. 학교급 선택 적용 (전체선택 시 필터 생략)
+                    if school_type != "전체":
+                        if school_type == "중학교" and "중" not in row_str:
+                            continue
+                        if school_type == "고등학교" and "고" not in row_str:
+                            continue
                     
-                    # 학교명 컬럼 찾기 (학교명, 학교, SchoolName 등 대응)
+                    # 3. 학교 이름 추출
                     s_name = ""
                     for key, val in row.items():
                         if key and "학교명" in key:
                             s_name = str(val).strip()
                             break
                     if not s_name:
-                        # 키를 못 찾은 경우 '중' 또는 '고'로 끝나는 값 감지
                         for val in row.values():
                             val_str = str(val).strip()
-                            if val_str.endswith("중학교") or val_str.endswith("고등학교"):
+                            if val_str.endswith("중학교") or val_str.endswith("고등학교") or val_str.endswith("학교"):
                                 s_name = val_str
                                 break
 
