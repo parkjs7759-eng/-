@@ -136,8 +136,8 @@ with col_logo:
         st.write("🏫")
 
 with col_title:
-    st.title("컴시간 시간표 검색기")
-    st.caption("📍 부산광역시 학교 전용 초고속 시간표 검색 시스템")
+    st.title("컴시간 선생님 검색기")
+    st.caption("📍 부산광역시 학교 전용 선생님 검색 시스템")
 
 st.markdown("---")
 
@@ -158,47 +158,33 @@ if search_btn:
         csv_path = "schools.csv"
         
         try:
+            schools_set = set()
             with open(csv_path, "r", encoding="utf-8-sig", newline="") as f:
                 reader = csv.DictReader(f)
-                schools_set = set()
-                
                 for row in reader:
-                    row_str = " ".join([str(v) for v in row.values()])
-                    
-                    # 1. 부산 관련 단어가 하나라도 들어있는지 검사
-                    if "부산" not in row_str:
-                        continue
-                    
-                    # 2. 학교급 선택 적용 (전체선택 시 필터 생략)
-                    if school_type != "전체":
-                        if school_type == "중학교" and "중" not in row_str:
-                            continue
-                        if school_type == "고등학교" and "고" not in row_str:
-                            continue
-                    
-                    # 3. 학교 이름 추출
-                    s_name = ""
-                    for key, val in row.items():
-                        if key and "학교명" in key:
-                            s_name = str(val).strip()
-                            break
-                    if not s_name:
-                        for val in row.values():
-                            val_str = str(val).strip()
-                            if val_str.endswith("중학교") or val_str.endswith("고등학교") or val_str.endswith("학교"):
-                                s_name = val_str
-                                break
+                    target_type = str(row.get("학교급", "")).strip()
+                    school_name = str(row.get("학교명", "")).strip()
 
-                    if s_name:
-                        schools_set.add(s_name)
+                    if not school_name:
+                        continue
+
+                    # 학교급 필터링
+                    if school_type == "중학교" and target_type != "중학교":
+                        continue
+                    elif school_type == "고등학교" and target_type != "고등학교":
+                        continue
+                    elif school_type == "전체" and target_type not in ["중학교", "고등학교"]:
+                        continue
+
+                    schools_set.add(school_name)
                 
-                schools = sorted(list(schools_set))
+            schools = sorted(list(schools_set))
         except Exception as e:
-            st.error(f"❌ 'schools.csv' 파일을 읽지 못했습니다: {e}")
+            st.error(f"❌ 'schools.csv' 읽기 실패: {e}")
             st.stop()
 
         if not schools:
-            st.warning("CSV 파일에서 부산 지역 조건에 맞는 학교 목록을 찾지 못했습니다.")
+            st.warning("조건에 맞는 학교 목록이 없습니다.")
             st.stop()
 
         st.info(f"📍 [부산광역시 {school_type}] 총 {len(schools)}개 학교를 검사합니다.")
