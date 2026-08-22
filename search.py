@@ -10,28 +10,24 @@ from PIL import Image
 from pycomcigan import TimeTable, get_school_code
 
 # -----------------------------
-# 1. 파일 경로 및 로고 Base64 변환
+# 1. logo.jpg 로드 및 Base64 변환
 # -----------------------------
-def get_resource_path(relative_path):
-    if hasattr(sys, '_MEIPASS'):
-        return os.path.join(sys._MEIPASS, relative_path)
-    return os.path.join(os.path.abspath("."), relative_path)
-
-def get_logo_base64():
-    # GitHub 최상위 폴더의 logo.jpg 우선 탐색
-    for filename in ["logo.jpg", "logo.JPG", "logo.jpeg", "logo.png"]:
-        logo_path = get_resource_path(filename)
-        if os.path.exists(logo_path):
-            try:
-                img = Image.open(logo_path)
-                buffered = BytesIO()
-                img.save(buffered, format="JPEG" if "jpg" in filename.lower() else "PNG")
-                img_str = base64.b64encode(buffered.getvalue()).decode()
-                ext = "jpeg" if "jpg" in filename.lower() else "png"
-                return f"data:image/{ext};base64,{img_str}"
-            except Exception:
-                pass
-    return None
+def get_logo_html():
+    logo_filename = "logo.jpg"
+    
+    # logo.jpg 파일 존재 여부 확인
+    if os.path.exists(logo_filename):
+        try:
+            img = Image.open(logo_filename)
+            buffered = BytesIO()
+            img.save(buffered, format="JPEG")
+            img_str = base64.b64encode(buffered.getvalue()).decode()
+            return f'<img src="data:image/jpeg;base64,{img_str}" width="48" style="object-fit: contain; border-radius: 6px;">'
+        except Exception:
+            pass
+    
+    # 이미지 로드 실패 시 기본 이모지 대체
+    return '<span style="font-size: 32px;">🏫</span>'
 
 # -----------------------------
 # 2. 정밀 매칭 로직
@@ -148,12 +144,8 @@ st.set_page_config(
     layout="centered"
 )
 
-# 로고 HTML 생성
-logo_src = get_logo_base64()
-if logo_src:
-    logo_html = f'<img src="{logo_src}" width="48" style="object-fit: contain; border-radius: 6px;">'
-else:
-    logo_html = '<span style="font-size: 32px;">🏫</span>'
+# 로고 HTML 불러오기
+logo_html = get_logo_html()
 
 st.markdown(
     f"""
@@ -172,13 +164,13 @@ col1, col2 = st.columns(2)
 with col1:
     school_type = st.radio("학교급 선택", ["중학교", "고등학교"], horizontal=True)
 with col2:
-    region_filter = st.selectbox("지역 선택 (선택)", ["전체", "서울특별시", "경기도", "인천광역시", "부산광역시", "대구광역시", "광주광역시", "대전광역시", "울산광역시", "세종특별자치시", "강원특별자치도", "충청북도", "충청남도", "전북특별자치도", "전라남도", "경상북도", "경상남도", "제주특별자치도"])
+    region_filter = st.selectbox("지역 선택 (필수)", ["전체", "서울특별시", "경기도", "인천광역시", "부산광역시", "대구광역시", "광주광역시", "대전광역시", "울산광역시", "세종특별자치시", "강원특별자치도", "충청북도", "충청남도", "전북특별자치도", "전라남도", "경상북도", "경상남도", "제주특별자치도"])
 
 col3, col4 = st.columns(2)
 with col3:
-    teacher_search = st.text_input("선생님 이름 (필수)", placeholder="예: 김명은")
+    teacher_search = st.text_input("선생님 이름 (필수)", placeholder="예: 김철수")
 with col4:
-    subject_search = st.text_input("과목명 (선택)", placeholder="예: 수학")
+    subject_search = st.text_input("과목명 (선택)", placeholder="예: 국어")
 
 search_btn = st.button("🚀 초고속 검색 시작", type="primary", use_container_width=True)
 
@@ -186,7 +178,7 @@ if search_btn:
     if not teacher_search.strip():
         st.warning("⚠️ 선생님 이름을 입력해 주세요!")
     else:
-        csv_path = get_resource_path("schools.csv")
+        csv_path = "schools.csv"
         
         try:
             with open(csv_path, "r", encoding="utf-8-sig", newline="") as f:
