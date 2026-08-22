@@ -1,36 +1,13 @@
 import csv
 import os
-import sys
 import re
-import base64
-from io import BytesIO
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import streamlit as st
 from PIL import Image
 from pycomcigan import TimeTable, get_school_code
 
 # -----------------------------
-# 1. logo.jpg 로드 및 Base64 변환
-# -----------------------------
-def get_logo_html():
-    logo_filename = "logo.jpg"
-    
-    # logo.jpg 파일 존재 여부 확인
-    if os.path.exists(logo_filename):
-        try:
-            img = Image.open(logo_filename)
-            buffered = BytesIO()
-            img.save(buffered, format="JPEG")
-            img_str = base64.b64encode(buffered.getvalue()).decode()
-            return f'<img src="data:image/jpeg;base64,{img_str}" width="48" style="object-fit: contain; border-radius: 6px;">'
-        except Exception:
-            pass
-    
-    # 이미지 로드 실패 시 기본 이모지 대체
-    return '<span style="font-size: 32px;">🏫</span>'
-
-# -----------------------------
-# 2. 정밀 매칭 로직
+# 1. 정밀 매칭 로직
 # -----------------------------
 def clean_string(text):
     if not text:
@@ -98,7 +75,7 @@ def find_school(school_name):
     return None
 
 # -----------------------------
-# 3. 개별 학교 조회 함수
+# 2. 개별 학교 조회 함수
 # -----------------------------
 def search_single_school(school_name, teacher_search, subject_search):
     try:
@@ -136,43 +113,45 @@ def search_single_school(school_name, teacher_search, subject_search):
     return None
 
 # -----------------------------
-# 4. Streamlit UI
+# 3. Streamlit UI
 # -----------------------------
 st.set_page_config(
-    page_title="컴시간 시간표 검색기",
+    page_title="부산 컴시간 시간표 검색기",
     page_icon="🏫",
     layout="centered"
 )
 
-# 로고 HTML 불러오기
-logo_html = get_logo_html()
+# 상단 로고 및 제목 레이아웃 (logo.jpg 로딩)
+col_logo, col_title = st.columns([1, 4])
 
-st.markdown(
-    f"""
-    <div style="background-color: #1e293b; padding: 25px; border-radius: 12px; text-align: center; color: white; margin-bottom: 25px;">
-        <div style="display: flex; align-items: center; justify-content: center; gap: 12px;">
-            {logo_html}
-            <h1 style="margin: 0; font-size: 1.8rem; font-weight: 700; color: #ffffff;">컴시간 시간표 검색기</h1>
-        </div>
-        <p style="margin-top: 10px; margin-bottom: 0; opacity: 0.8; font-size: 0.95rem;">PC & 스마트폰 언제 어디서나 초고속 검색</p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+with col_logo:
+    logo_file = "logo.jpg"
+    if os.path.exists(logo_file):
+        try:
+            img = Image.open(logo_file)
+            st.image(img, width=80)
+        except Exception:
+            st.write("🏫")
+    else:
+        st.write("🏫")
 
+with col_title:
+    st.title("컴시간 시간표 검색기")
+    st.caption("📍 부산광역시 중/고등학교 전용 선생님 검색 시스템")
+
+st.markdown("---")
+
+# 학교급 선택 (지역 선택 제거 -> 부산 고정)
+school_type = st.radio("학교급 선택", ["중학교", "고등학교"], horizontal=True)
+
+# 검색 입력창
 col1, col2 = st.columns(2)
 with col1:
-    school_type = st.radio("학교급 선택", ["중학교", "고등학교"], horizontal=True)
+    teacher_search = st.text_input("선생님 이름 (필수)", placeholder="예: 김명은")
 with col2:
-    region_filter = st.selectbox("지역 선택 (필수)", ["전체", "서울특별시", "경기도", "인천광역시", "부산광역시", "대구광역시", "광주광역시", "대전광역시", "울산광역시", "세종특별자치시", "강원특별자치도", "충청북도", "충청남도", "전북특별자치도", "전라남도", "경상북도", "경상남도", "제주특별자치도"])
+    subject_search = st.text_input("과목명 (선택)", placeholder="예: 수학")
 
-col3, col4 = st.columns(2)
-with col3:
-    teacher_search = st.text_input("선생님 이름 (필수)", placeholder="예: 김철수")
-with col4:
-    subject_search = st.text_input("과목명 (선택)", placeholder="예: 국어")
-
-search_btn = st.button("🚀 초고속 검색 시작", type="primary", use_container_width=True)
+search_btn = st.button("🚀 부산 학교 초고속 검색 시작", type="primary", use_container_width=True)
 
 if search_btn:
     if not teacher_search.strip():
@@ -186,12 +165,14 @@ if search_btn:
                 schools_set = set()
                 
                 for row in reader:
+                    # 학교급 필터링
                     if row.get("학교급", "").strip() != school_type:
                         continue
-                    if region_filter != "전체":
-                        s_address = row.get("소재지도로명주소", "") or row.get("주소", "") or row.get("시도", "")
-                        if region_filter not in s_address:
-                            continue
+                    
+                    # 부산 지역 필터링
+                    s_address = row.get("소재지도로명주소", "") or row.get("주소", "") or row.get("시도", "")
+                    if "부산" not in s_address:
+                        continue
                     
                     s_name = row.get("학교명", "").strip()
                     if s_name:
@@ -203,10 +184,10 @@ if search_btn:
             st.stop()
 
         if not schools:
-            st.warning("선택 조건에 해당하는 학교 목록이 없습니다.")
+            st.warning("부산 지역 조건에 해당하는 학교 목록이 없습니다.")
             st.stop()
 
-        st.info(f"📍 [{school_type} / {region_filter}] 총 {len(schools)}개 학교를 검사합니다.")
+        st.info(f"📍 [부산광역시 {school_type}] 총 {len(schools)}개 학교를 검사합니다.")
         
         progress_bar = st.progress(0)
         status_text = st.empty()
@@ -225,7 +206,7 @@ if search_btn:
             for future in as_completed(future_to_school):
                 completed_count += 1
                 progress_bar.progress(completed_count / total_schools)
-                status_text.text(f"🚀 검색 진행 중... ({completed_count}/{total_schools})")
+                status_text.text(f"🚀 부산 학교 검색 진행 중... ({completed_count}/{total_schools})")
 
                 res = future.result()
                 if res:
@@ -243,9 +224,9 @@ if search_btn:
 
         st.subheader("🎉 검색 결과")
         if not final_results:
-            st.warning("조건에 해당하는 검색 결과가 없습니다.")
+            st.warning("일치하는 시간표 결과를 찾지 못했습니다.")
         else:
-            st.success(f"총 {len(final_results)}개 학교에서 일치 항목을 찾았습니다!")
+            st.success(f"총 {len(final_results)}개 부산 학교에서 검색 결과를 찾았습니다!")
             
             weekdays = ["월요일", "화요일", "수요일", "목요일", "금요일"]
             for school_name, found_set in final_results.items():
